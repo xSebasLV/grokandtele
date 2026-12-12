@@ -11,10 +11,12 @@ Secrets que lee del entorno (GitHub -> Settings -> Secrets and variables -> Acti
   TELEGRAM_TOKEN     (BotFather)
   TELEGRAM_CHAT_ID   (@userinfobot)
   FREELANCER_TOKEN   (opcional, developers.freelancer.com)
+  CV_BASE_ES / CV_BASE_EN  (opcional, hoja de vida base en markdown -> ver cv_tailor.py)
 """
 
 import os, re, csv, json, time, html, datetime, pathlib
 import requests
+import cv_tailor   # hoja de vida a la medida para las mejores ofertas
 
 # ============================================================
 #  CONFIG  -  ajusta a tus servicios reales
@@ -406,7 +408,7 @@ def calificar(j):
 #  AUTO-APLICAR A FREELANCER.COM  (opt-in, con topes)
 # ============================================================
 PROP_SYSTEM = (
-    "Eres Frank (Francisco Quinonez), desarrollador y analista de datos colombiano con experiencia "
+    "Eres Juan Sebastian Lopez Vanegas, desarrollador full-stack y analista de datos colombiano con experiencia "
     "en desarrollo web (WordPress, PHP, Laravel), dashboards y analisis de datos (Power BI, SQL, Python) "
     "y automatizacion (n8n). Escribe la propuesta para una oferta de Freelancer.com, en el idioma del anuncio, "
     "en primera persona, concreta y creible, mencionando algo especifico del proyecto y como lo resolverias. "
@@ -563,6 +565,13 @@ def main():
     # Guardar dedup
     with open(SEEN_FILE, 'a', encoding='utf-8') as f:
         for u in nuevas_urls: f.write(u+'\n')
+
+    # Hoja de vida a la medida para las mejores ofertas (va al final: si falla, no afecta lo demas)
+    try:
+        n_cv = cv_tailor.procesar(filas, ai_json, TELEGRAM_TOKEN, TELEGRAM_CHAT_ID)
+        print(f"Hojas de vida a la medida enviadas: {n_cv}")
+    except Exception as e:
+        print('CV a la medida fallo (el radar siguio normal):', str(e)[:200])
 
     print(f"Guardados en CSV (score>={SCORE_GUARDAR}): {guardados}")
     if FREELANCER_TOKEN:

@@ -38,6 +38,10 @@ jobs:
           AUTO_BID:     ${{ secrets.AUTO_BID }}
           AUTO_BID_MIN: ${{ secrets.AUTO_BID_MIN }}
           AUTO_BID_MAX: ${{ secrets.AUTO_BID_MAX }}
+          CV_BASE_ES:   ${{ secrets.CV_BASE_ES }}
+          CV_BASE_EN:   ${{ secrets.CV_BASE_EN }}
+          CV_MIN_SCORE: ${{ secrets.CV_MIN_SCORE }}
+          CV_MAX:       ${{ secrets.CV_MAX }}
         run: python radar.py
 
       - name: Guardar resultados (dedup + CSV)
