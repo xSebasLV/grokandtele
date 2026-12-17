@@ -11,10 +11,12 @@ Secrets que lee del entorno (GitHub -> Settings -> Secrets and variables -> Acti
   TELEGRAM_TOKEN     (BotFather)
   TELEGRAM_CHAT_ID   (@userinfobot)
   FREELANCER_TOKEN   (opcional, developers.freelancer.com)
+  CV_BASE_ES / CV_BASE_EN  (opcional, hoja de vida base en markdown -> ver cv_tailor.py)
 """
 
 import os, re, csv, json, time, html, datetime, pathlib
 import requests
+import cv_tailor   # hoja de vida a la medida para las mejores ofertas
 
 # ============================================================
 #  CONFIG  -  ajusta a tus servicios reales
@@ -24,6 +26,15 @@ KEYWORDS = [
     'web development','desarrollo web','wordpress','elementor','php','laravel','mysql',
     'sistema de informacion','software a medida','crm','erp','inventario','landing page',
     'automation','automatizacion','n8n','make.com','scraping','sql','looker','tableau','etl',
+    # Asistente virtual
+    'virtual assistant','asistente virtual','executive assistant','admin assistant','data entry',
+    'customer support','atencion al cliente','soporte al cliente',
+    # Edicion de video y contenido
+    'video editor','video editing','editor de video','edicion de video','premiere','after effects',
+    'davinci','capcut','reels','tiktok','youtube editor','motion graphics','ugc',
+    # Marketing para marcas
+    'social media','community manager','redes sociales','content creator','creador de contenido',
+    'marketing digital','digital marketing','meta ads','facebook ads','google ads','copywriting',
 ]
 
 # Filtro mas amplio para fuentes FREELANCE (Reddit, HackerNews, Workana), donde los
@@ -35,6 +46,8 @@ GENERIC_DEV = [
     'bot','script','scrap','wordpress','php','python','laravel','javascript','node','software',
     'sistema','app','aplicaci','integrat','integraci','crm','erp','landing','ecommerce','shopify',
     'seo','power bi','analytics','analitic','report','scraper',
+    'virtual assistant','asistente','assistant','data entry','video','edit','reel','tiktok',
+    'youtube','social media','redes','marketing','content','contenido','ads','brand','marca',
 ]
 
 SCORE_GUARDAR  = 6   # se guarda en el CSV si score >= esto
@@ -96,15 +109,20 @@ SYSTEM = (
     "El usuario busca proyectos freelance y un posible segundo empleo remoto. "
     "PERFIL: desarrollo web (WordPress, Elementor, PHP, Laravel), sistemas de informacion a medida "
     "(inventarios, CRM, ERP), analisis de datos y dashboards (Power BI, DAX, SQL, MySQL, Python), "
-    "automatizacion (n8n, APIs, scraping), SEO y marketing digital.\n"
+    "automatizacion (n8n, APIs, scraping), SEO y marketing digital; ademas asistente virtual remoto "
+    "(soporte administrativo, gestion de correo/agenda, data entry, atencion al cliente), edicion de video "
+    "(reels, TikTok, YouTube, anuncios) y marketing para marcas (redes sociales, contenido, Meta/Google Ads).\n"
     "RUBRICA de score (0-10):\n"
     "9-10: pide exactamente un servicio core (dashboard/Power BI, web WordPress/PHP/Laravel, "
-    "sistema a medida, automatizacion n8n, analisis de datos).\n"
+    "sistema a medida, automatizacion n8n, analisis de datos, asistente virtual remoto, edicion de video "
+    "para redes o anuncios, marketing/redes sociales para marcas).\n"
     "7-8: claramente dentro del area aunque no nombre la herramienta exacta (analisis/visualizacion "
     "de datos en general, SQL, desarrollo web o backend, integraciones, ETL).\n"
     "5-6: relacionado o tangencial (TI general, soporte de datos, automatizacion ligera, WordPress basico).\n"
-    "0-4: fuera del perfil (apps moviles nativas, blockchain, ML pesado, 3D, redaccion pura, diseno grafico puro).\n"
-    "Ante la duda entre dos niveles, elige el mas alto si menciona datos, dashboards, web o automatizacion. "
+    "0-4: fuera del perfil (apps moviles nativas, blockchain, ML pesado, 3D, redaccion pura, diseno grafico puro, "
+    "asistente presencial, ventas en frio por telefono, cine o produccion de video en sitio).\n"
+    "Ante la duda entre dos niveles, elige el mas alto si menciona datos, dashboards, web, automatizacion, "
+    "asistencia virtual, edicion de video o marketing en redes. "
     "Devuelve SOLO un objeto JSON valido (sin markdown) con llaves: "
     "score (entero 0-10), motivo (string max 20 palabras en espanol), "
     "pitch (2 frases en el idioma del anuncio, apertura personalizada que mencione algo concreto del anuncio)."
@@ -163,7 +181,8 @@ def recolectar(seen):
     except Exception as e: print('RemoteOK:', e)
 
     # 2. Remotive
-    for kw in ['dashboard','power bi','php','wordpress','data analyst','laravel']:
+    for kw in ['dashboard','power bi','php','wordpress','data analyst','laravel',
+               'virtual assistant','video editor','social media']:
         try:
             r = get_json(f'https://remotive.com/api/remote-jobs?search={requests.utils.quote(kw)}&limit=40')
             for j in r.get('jobs', []):
@@ -172,7 +191,7 @@ def recolectar(seen):
         except Exception as e: print('Remotive:', e)
 
     # 3. Jobicy
-    for kw in ['dashboard','php','wordpress','data','laravel']:
+    for kw in ['dashboard','php','wordpress','data','laravel','video','marketing']:
         try:
             r = get_json(f'https://jobicy.com/api/v2/remote-jobs?count=40&tag={requests.utils.quote(kw)}')
             for j in r.get('jobs', []):
@@ -246,7 +265,8 @@ def recolectar(seen):
     # 8. Freelancer.com  (el endpoint de proyectos activos es PUBLICO; el token solo sube limites)
     fl_headers = {'User-Agent':UA}
     if FREELANCER_TOKEN: fl_headers['freelancer-oauth-v1'] = FREELANCER_TOKEN
-    for kw in ['dashboard','wordpress','data analysis','laravel']:
+    for kw in ['dashboard','wordpress','data analysis','laravel',
+               'virtual assistant','video editing','social media marketing']:
         try:
             r = requests.get('https://www.freelancer.com/api/projects/0.1/projects/active/',
                 params={'query':kw,'limit':12,'job_details':'true','full_description':'true'},
@@ -276,7 +296,8 @@ def recolectar(seen):
     except Exception as e: print('Himalayas:', e)
 
     # 9. Torre.co (LatAm)
-    for kw in ['desarrollador web','analista de datos','power bi','php','laravel']:
+    for kw in ['desarrollador web','analista de datos','power bi','php','laravel',
+               'asistente virtual','editor de video','marketing digital']:
         try:
             r = requests.post('https://search.torre.co/opportunities/_search/?size=25',
                 json={'skill':{'text':kw,'experience':'potential-to-develop'}},
@@ -290,7 +311,8 @@ def recolectar(seen):
         except Exception as e: print('Torre:', e)
 
     # 10. Get on Board (LatAm)
-    for kw in ['php','wordpress','data','power bi','laravel','javascript']:
+    for kw in ['php','wordpress','data','power bi','laravel','javascript',
+               'asistente virtual','video','marketing']:
         try:
             r = get_json(f'https://www.getonbrd.com/api/v0/search/jobs?query={requests.utils.quote(kw)}&per_page=25&expand[]=company')
             for j in (r.get('data') or []):
@@ -406,7 +428,7 @@ def calificar(j):
 #  AUTO-APLICAR A FREELANCER.COM  (opt-in, con topes)
 # ============================================================
 PROP_SYSTEM = (
-    "Eres Frank (Francisco Quinonez), desarrollador y analista de datos colombiano con experiencia "
+    "Eres Juan Sebastian Lopez Vanegas, desarrollador full-stack y analista de datos colombiano con experiencia "
     "en desarrollo web (WordPress, PHP, Laravel), dashboards y analisis de datos (Power BI, SQL, Python) "
     "y automatizacion (n8n). Escribe la propuesta para una oferta de Freelancer.com, en el idioma del anuncio, "
     "en primera persona, concreta y creible, mencionando algo especifico del proyecto y como lo resolverias. "
@@ -563,6 +585,13 @@ def main():
     # Guardar dedup
     with open(SEEN_FILE, 'a', encoding='utf-8') as f:
         for u in nuevas_urls: f.write(u+'\n')
+
+    # Hoja de vida a la medida para las mejores ofertas (va al final: si falla, no afecta lo demas)
+    try:
+        n_cv = cv_tailor.procesar(filas, ai_json, TELEGRAM_TOKEN, TELEGRAM_CHAT_ID)
+        print(f"Hojas de vida a la medida enviadas: {n_cv}")
+    except Exception as e:
+        print('CV a la medida fallo (el radar siguio normal):', str(e)[:200])
 
     print(f"Guardados en CSV (score>={SCORE_GUARDAR}): {guardados}")
     if FREELANCER_TOKEN:

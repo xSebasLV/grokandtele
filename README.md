@@ -49,6 +49,21 @@ Con tener **una** de las 3 de IA basta; las otras son respaldo.
 - **Cada cuánto corre:** la línea `cron` en `.github/workflows/radar.yml` (`0 */2 * * *` = cada 2 h).
 - **Modelos de IA:** `GROQ_MODEL`, `NIM_MODEL`, `GLM_MODEL` en `radar.py` (si rotan los nombres).
 
+## Hoja de vida a la medida (opcional)
+Para las mejores ofertas de cada corrida (score ≥ `CV_MIN_SCORE`, máx. `CV_MAX`), la IA adapta la hoja de vida
+base a la oferta, **sin inventar** empleos, fechas ni cifras, y manda a Telegram el **Word (.docx)**, el **PDF**,
+el asunto y la carta. Si aparece una cifra que no está en la base, el mensaje lo marca con ⚠️ para revisar.
+**La postulación la envías tú** desde la página de la oferta (aplicar automático en portales suele terminar en baneo).
+
+Secrets (el repo es público, por eso la hoja de vida **no** va en archivos):
+
+| Secret | Qué es |
+|---|---|
+| `CV_BASE_ES` | Hoja de vida base en español, en markdown (`#` nombre, `##` secciones, `- ` logros) |
+| `CV_BASE_EN` | La misma en inglés. Con una sola basta: la IA traduce |
+| `CV_MIN_SCORE` | *(opcional)* score mínimo para generarla. Default 8 |
+| `CV_MAX` | *(opcional)* máximo de hojas de vida por corrida. Default 3 |
+
 ## Notas
 - GitHub desactiva los cron si el repo pasa **60 días sin actividad**; como hace commit de resultados, se mantiene vivo solo.
 - Los horarios del cron son en **UTC** y pueden retrasarse unos minutos bajo carga: normal.

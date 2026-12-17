@@ -1,1 +1,3 @@
 requests
+fpdf2>=2.7
+python-docx>=1.1
